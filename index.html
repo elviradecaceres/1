@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elvira: en Español - Mother Lesson</title>
+<style>
+body { font-family: Arial, sans-serif; background: #f0f4f8; color: #1e293b; margin:0; padding:0;}
+header { background: #7c3aed; color: white; padding: 1rem; text-align:center;}
+header h1 { margin:0; font-size:2rem;}
+main { padding:1rem; max-width:900px; margin:auto; display:flex; flex-direction:column; gap:1rem;}
+#videoContainer { width:100%; max-width:900px; aspect-ratio:16/9; margin-bottom:1rem; }
+#progressTracker { display:flex; justify-content:space-between; margin: 1rem 0; }
+.trackerStep { flex:1; text-align:center; padding:0.5rem; border-radius:50%; width:40px; height:40px; line-height:40px; display:inline-block; }
+.locked { background:#ccc; color:#666; }
+.current { background:#3b82f6; color:white; font-weight:bold; }
+.completed { background:#16a34a; color:white; font-weight:bold; }
+.exerciseContainer { display:none; padding:1rem; background:white; border-radius:12px; box-shadow:0 4px 8px rgba(0,0,0,0.1);}
+.navButtons { display:flex; justify-content:space-between; margin-top:1rem; }
+button { padding:0.5rem 1rem; border:none; border-radius:8px; cursor:pointer; transition:0.3s; }
+button:disabled { background:#ccc; cursor:not-allowed; }
+footer { text-align:center; margin-top:1rem; font-size:0.8rem; color:gray;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Elvira: en Español</h1>
+</header>
+
+<main>
+  <!-- Video -->
+  <div id="videoContainer">
+    <iframe id="lessonVideo" width="100%" height="100%" src="" frameborder="0" allowfullscreen></iframe>
+  </div>
+
+  <!-- Progress Tracker -->
+  <div id="progressTracker">
+    <div class="trackerStep" id="stepVideo">V</div>
+    <div class="trackerStep" id="stepEx1">1</div>
+    <div class="trackerStep" id="stepEx2">2</div>
+    <div class="trackerStep" id="stepEx3">3</div>
+    <div class="trackerStep" id="stepPPT">P</div>
+    <div class="trackerStep" id="stepEx4">4</div>
+  </div>
+
+  <!-- Exercises -->
+  <div id="exercise1" class="exerciseContainer">
+    <!-- Exercise 1 skeleton (verb conjugation) -->
+    <div class="columns">
+      <div class="column" id="pronounsColumn"><h2>Pronouns</h2></div>
+      <div class="column" id="verbColumn"><h2>Verb</h2></div>
+      <div class="column" id="endingsColumn"><h2>Endings</h2></div>
+    </div>
+    <button class="submit-btn" id="submitBtn">Submit</button>
+    <div class="feedback" id="feedbackEx1"></div>
+    <div id="analyticsEx1">
+      <div>Timer: <span id="timer">05:00</span></div>
+      <div>Attempts: <span id="attempts">0</span></div>
+      <div>Correct: <span id="correct">0</span></div>
+      <div>Incorrect: <span id="incorrect">0</span></div>
+      <div>Full conjugations: <span id="fullConjugations">0</span></div>
+    </div>
+    <audio id="happySound" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+  </div>
+
+  <div id="exercise2" class="exerciseContainer">
+    <!-- Exercise 2 skeleton (translation/fill-in-the-blank) -->
+    <section id="exercise2Content"></section>
+    <button id="checkBtnEx2">Check Answers</button>
+    <button id="restartBtnEx2">Restart Exercise</button>
+    <canvas id="confettiEx2"></canvas>
+  </div>
+
+  <div id="exercise3" class="exerciseContainer">
+    <!-- Exercise 3 skeleton (memory & pronunciation checklist) -->
+    <div id="instructionsEx3"></div>
+    <button id="playAudioBtnEx3">Play Correct Audio</button>
+    <span id="spanishBoxEx3"></span>
+    <div id="checklistBoxEx3" class="checklist"></div>
+    <div class="feedback" id="feedbackEx3"></div>
+    <div class="tracker" id="trackerEx3"></div>
+    <button id="restartBtnEx3" style="display:none;">Restart Exercise</button>
+  </div>
+
+  <div id="pptContainer" class="exerciseContainer" style="min-height:300px; display:flex; justify-content:center; align-items:center; border:2px dashed #aaa;">
+    <p>PPT will load here.</p>
+  </div>
+
+  <div id="exercise4" class="exerciseContainer">
+    <!-- Exercise 4 skeleton (pronunciation with speech recognition) -->
+    <div id="phrasesEx4"></div>
+    <button id="startBtnEx4">Start Pronunciation</button>
+    <button id="retryBtnEx4" style="display:none;">Try Again</button>
+    <div class="feedback" id="feedbackEx4"></div>
+    <div class="tracker" id="trackerEx4"></div>
+  </div>
+
+  <!-- Navigation -->
+  <div class="navButtons">
+    <button id="backBtn">Back</button>
+    <button id="forwardBtn" disabled>Forward</button>
+  </div>
+</main>
+
+<footer>
+  © 2025 Elvira: en Español – All rights reserved
+</footer>
+
+<script>
+// ----------------- Variables -----------------
+let lessonData = null;
+let currentStep = 0;
+const steps = ["Video","Ex1","Ex2","Ex3","PPT","Ex4"];
+const stepElements = {
+  video: document.getElementById('videoContainer'),
+  ex1: document.getElementById('exercise1'),
+  ex2: document.getElementById('exercise2'),
+  ex3: document.getElementById('exercise3'),
+  ppt: document.getElementById('pptContainer'),
+  ex4: document.getElementById('exercise4')
+};
+const trackerSteps = [
+  document.getElementById('stepVideo'),
+  document.getElementById('stepEx1'),
+  document.getElementById('stepEx2'),
+  document.getElementById('stepEx3'),
+  document.getElementById('stepPPT'),
+  document.getElementById('stepEx4')
+];
+const backBtn = document.getElementById('backBtn');
+const forwardBtn = document.getElementById('forwardBtn');
+
+// ----------------- Load JSON -----------------
+async function loadLesson(jsonFile){
+  try {
+    const res = await fetch(jsonFile);
+    lessonData = await res.json();
+    initializeLesson();
+  } catch(err){
+    alert("Error loading lesson JSON: "+err);
+  }
+}
+
+// ----------------- Initialize -----------------
+function initializeLesson(){
+  // Video
+  document.getElementById('lessonVideo').src = lessonData.video;
+
+  // PPT
+  stepElements.ppt.innerHTML = "<iframe src='"+lessonData.ppt+"' width='100%' height='100%'></iframe>";
+
+  // Populate exercises dynamically from JSON
+  stepElements.ex1.dataset.content = JSON.stringify(lessonData.ex1);
+  stepElements.ex2.dataset.content = JSON.stringify(lessonData.ex2);
+  stepElements.ex3.dataset.content = JSON.stringify(lessonData.ex3);
+  stepElements.ex4.dataset.content = JSON.stringify(lessonData.ex4);
+
+  showStep(0);
+}
+
+// ----------------- Show Step -----------------
+function showStep(index){
+  currentStep = index;
+  for(let key in stepElements){ stepElements[key].style.display="none"; }
+  if(index===0) stepElements.video.style.display="block";
+  else if(index===1) stepElements.ex1.style.display="block";
+  else if(index===2) stepElements.ex2.style.display="block";
+  else if(index===3) stepElements.ex3.style.display="block";
+  else if(index===4) stepElements.ppt.style.display="flex";
+  else if(index===5) stepElements.ex4.style.display="block";
+
+  updateTracker();
+  updateNavButtons();
+}
+
+// ----------------- Update Tracker -----------------
+function updateTracker(){
+  trackerSteps.forEach((el,i)=>{
+    if(i<currentStep) el.className="trackerStep completed";
+    else if(i===currentStep) el.className="trackerStep current";
+    else el.className="trackerStep locked";
+  });
+}
+
+// ----------------- Navigation -----------------
+backBtn.addEventListener('click', ()=>{ if(currentStep>0) showStep(currentStep-1); });
+forwardBtn.addEventListener('click', ()=>{ if(currentStep<steps.length-1) showStep(currentStep+1); });
+
+// Mark step complete (called by each exercise when done)
+function markStepComplete(stepIndex){ if(stepIndex===currentStep) forwardBtn.disabled=false; }
+forwardBtn.disabled = true;
+
+// ----------------- Load first lesson -----------------
+loadLesson('lesson1.json');
+</script>
+
+</body>
+</html>
